@@ -442,25 +442,11 @@ const CJ_CONFIG = {
 
   function buildFilteredSearchUrl(term) {
     const url = new URL(location.href);
-    const parts = url.pathname.split('/').filter(Boolean);
-    if (parts.length >= 2) {
-      const pref = parts[0];
-      const group = parts[1].split('-')[0];
-      const rest = parts.slice(2);
-      const poster = rest.find((p) => p === 'indi' || p === 'cp') || '';
-      const loc = rest.filter((p) => /^(?:a|s)-/i.test(p));
-      if (loc.length) {
-        url.pathname = '/' + [pref, group + '-all', poster, 'g-all', ...loc].filter(Boolean).join('/');
-      } else {
-        url.pathname = '/' + [pref, group, poster].filter(Boolean).join('/');
-      }
-    } else {
-      url.pathname = url.pathname
-        .replace(/\/p-\d+(?=\/|$)/g, '')
-        .replace(/\/kw-[^/]+(?=\/|$)/g, '')
-        .replace(/\/{2,}/g, '/')
-        .replace(/\/+$/, '') || '/';
-    }
+    url.pathname = url.pathname
+      .replace(/\/p-\d+(?=\/|$)/g, '')
+      .replace(/\/kw-[^/]+(?=\/|$)/g, '')
+      .replace(/\/{2,}/g, '/')
+      .replace(/\/+$/, '') || '/';
     url.searchParams.delete('page');
     if (term) url.searchParams.set('keyword', term);
     else url.searchParams.delete('keyword');

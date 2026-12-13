@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Clean Jimoty",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Cleans up jmty.jp: removes ads, filters listings, adds transit links, translates to English, and shows a modern card grid.",
   "permissions": ["storage"],
   "host_permissions": [
