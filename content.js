@@ -101,11 +101,20 @@ const CJ_CONFIG = {
     const on = !!S.master;
     c.toggle('cj-active', on);
     c.toggle('cj-no-ads', on && S.removeAds);
+    c.toggle('cj-hide-filters', on && !!S.filtersHidden);
     c.toggle('cj-show-hidden', on && CJ.state.showHidden);
     const wantTakeover = on && S.takeover && CJ.state.view === 'grid' && !isArticlePage() && CJ.hasList !== false;
     c.toggle('cj-ui-takeover', wantTakeover);
   }
   CJ.applyClasses = applyClasses;
+
+  CJ.setFiltersHidden = async function setFiltersHidden(v) {
+    S.filtersHidden = !!v;
+    applyClasses();
+    updateFilterBar();
+    try { await chrome.storage.local.set({ filtersHidden: S.filtersHidden }); } catch (_) { /* ignore */ }
+    if (CJ.takeover && CJ.cards && CJ.cards.length) CJ.takeover.render(CJ.cards, CJ.stats);
+  };
 
   /* --------------------------- date parsing ------------------------ */
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -421,8 +430,112 @@ const CJ_CONFIG = {
   }
 
 
-  /* ------------- English search box -> Japanese (EN to JA) ---------- */
+  /* ------------- Search (preserve filters + EN to JA) -------------- */
   let enJaTranslator = null;
+
+  function isListPagePath(pathname) {
+    if (isArticlePage()) return false;
+    if (/\/search\/?$/i.test(pathname)) return false;
+    if (document.getElementById('search_area') || document.getElementById('list_conditions')) return true;
+    return /^\/[^/]+\/(?:sale|est|rec|pet|eve|mem|ser|tou|les|car|act)(?:-[^/]+)?(?:\/|$)/i.test(pathname);
+  }
+
+  function buildFilteredSearchUrl(term) {
+    const url = new URL(location.href);
+    url.pathname = url.pathname
+      .replace(/\/p-\d+(?=\/|$)/g, '')
+      .replace(/\/kw-[^/]+(?=\/|$)/g, '')
+      .replace(/\/{2,}/g, '/')
+      .replace(/\/+$/, '') || '/';
+    url.searchParams.delete('page');
+    if (term) url.searchParams.set('keyword', term);
+    else url.searchParams.delete('keyword');
+    return url.toString();
+  }
+
+  function hasActiveFilters() {
+    const url = new URL(location.href);
+    const parts = url.pathname.split('/').filter(Boolean).filter((p) => !/^p-\d+$/i.test(p) && !/^kw-/i.test(p));
+    if (parts.length > 2) return true;
+    if (parts[1] && parts[1].includes('-')) return true;
+    for (const k of url.searchParams.keys()) {
+      if (k !== 'keyword' && k !== 'page') return true;
+    }
+    return false;
+  }
+
+  function clearFiltersUrl() {
+    const url = new URL(location.href);
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (parts.length >= 2) {
+      url.pathname = '/' + parts[0] + '/' + parts[1].split('-')[0];
+    } else {
+      url.pathname = '/';
+    }
+    const kw = url.searchParams.get('keyword');
+    url.search = '';
+    if (kw) url.searchParams.set('keyword', kw);
+    return url.toString();
+  }
+
+  function updateFilterBar() {
+    const bar = document.getElementById('cj-filter-bar');
+    if (!bar) return;
+    const hidden = !!S.filtersHidden;
+    const active = hasActiveFilters();
+    const label = bar.querySelector('.cj-filter-label');
+    const clearLink = bar.querySelector('.cj-filter-clear');
+    const toggleBtn = bar.querySelector('.cj-filter-toggle');
+    if (label) {
+      label.textContent = hidden
+        ? (active ? 'Filters hidden (active)' : 'Filters hidden')
+        : (active ? 'Filters (active)' : 'Filters');
+    }
+    if (clearLink) {
+      clearLink.hidden = !active;
+      if (active) clearLink.href = clearFiltersUrl();
+    }
+    if (toggleBtn) {
+      toggleBtn.textContent = hidden ? 'Show filters \u25BC' : 'Hide filters \u25B2';
+      toggleBtn.setAttribute('aria-expanded', String(!hidden));
+      toggleBtn.classList.toggle('cj-btn-on', hidden);
+    }
+  }
+
+  function ensureFilterBar() {
+    const area = document.getElementById('search_area');
+    const existing = document.getElementById('cj-filter-bar');
+    if (!area || isArticlePage()) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (!existing) {
+      const bar = document.createElement('div');
+      bar.id = 'cj-filter-bar';
+      bar.className = 'cj-filter-bar cj-skip';
+
+      const left = document.createElement('span');
+      left.className = 'cj-filter-label';
+
+      const actions = document.createElement('div');
+      actions.className = 'cj-filter-actions';
+
+      const clearLink = document.createElement('a');
+      clearLink.className = 'cj-btn cj-filter-clear';
+      clearLink.textContent = 'Clear filters';
+      clearLink.hidden = true;
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'cj-btn cj-filter-toggle';
+      toggleBtn.addEventListener('click', () => CJ.setFiltersHidden(!S.filtersHidden));
+
+      actions.append(clearLink, toggleBtn);
+      bar.append(left, actions);
+      area.parentElement.insertBefore(bar, area);
+    }
+    updateFilterBar();
+  }
 
   async function toJapanese(text) {
     const key = fnv1a('EN>' + text.toLowerCase());
@@ -448,7 +561,7 @@ const CJ_CONFIG = {
   }
 
   function onSearchSubmit(e) {
-    if (!S.master || !S.searchTranslate) return;
+    if (!S.master) return;
     const form = e.target;
     if (!form || form.tagName !== 'FORM' || form.dataset.cjSubmitting) return;
     let input = null;
@@ -458,22 +571,40 @@ const CJ_CONFIG = {
     }
     if (!input) return;
     const value = input.value.trim();
-    if (!value || hasJa(value) || !/[A-Za-z]/.test(value)) return;
+    const keepFilters = isListPagePath(location.pathname);
+    const shouldTranslate = S.searchTranslate && value && !hasJa(value) && /[A-Za-z]/.test(value);
+    if (!keepFilters && !shouldTranslate) return;
+
     e.preventDefault();
     e.stopImmediatePropagation();
+
+    const finish = (term) => {
+      if (term !== input.value) input.value = term;
+      if (keepFilters) {
+        location.assign(buildFilteredSearchUrl(term));
+        return;
+      }
+      form.dataset.cjSubmitting = '1';
+      form.submit();
+    };
+
+    if (!shouldTranslate) {
+      finish(value);
+      return;
+    }
+
     input.disabled = true; // brief visual cue while translating
     toJapanese(value)
-      .then((ja) => { if (ja) input.value = ja; })
+      .then((ja) => finish(ja || value))
       .catch((err) => {
         const msg = /key|bad|no-key/.test(String(err.message))
           ? 'Search not translated: check the Gemini API key in the popup.'
           : 'Search not translated: ' + err.message;
         setStatus('warn', msg);
+        finish(value);
       })
       .finally(() => {
         input.disabled = false;
-        form.dataset.cjSubmitting = '1';
-        form.submit();
       });
   }
   document.addEventListener('submit', onSearchSubmit, true);
@@ -742,11 +873,11 @@ const CJ_CONFIG = {
       delete el.dataset.cjHidden;
       delete el.dataset.cjProcessed;
     });
-    document.querySelectorAll('.cj-x-native, .cj-route-native, .cj-route-detail').forEach((el) => el.remove());
+    document.querySelectorAll('.cj-x-native, .cj-route-native, .cj-route-detail, #cj-filter-bar').forEach((el) => el.remove());
     if (CJ.takeover) CJ.takeover.teardown();
     undoTranslations();
     undoDictionary();
-    document.documentElement.classList.remove('cj-active', 'cj-ui-takeover', 'cj-no-ads', 'cj-show-hidden', 'cj-ready');
+    document.documentElement.classList.remove('cj-active', 'cj-ui-takeover', 'cj-no-ads', 'cj-hide-filters', 'cj-show-hidden', 'cj-ready');
   }
 
   /* ----------------------------- run loop -------------------------- */
@@ -772,6 +903,7 @@ const CJ_CONFIG = {
   async function runOnce() {
     if (!S.master) { cleanup(); return; }
     applyClasses();
+    ensureFilterBar();
 
     if (S.translate) applyDictionary(); else undoDictionary();
 
@@ -825,6 +957,7 @@ const CJ_CONFIG = {
       const c = document.documentElement.classList;
       c.add('cj-active');
       if (S.removeAds) c.add('cj-no-ads');
+      if (S.filtersHidden) c.add('cj-hide-filters');
       if (S.takeover && !isArticlePage()) c.add('cj-ui-takeover');
     }
 

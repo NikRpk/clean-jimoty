@@ -78,9 +78,21 @@
   function buildBar(stats) {
     const showHidden = CJ.state.showHidden;
     const view = CJ.state.view;
+    const S = CJ.settings();
+    const hasSearchArea = !!document.getElementById('search_area');
+    const filtersHidden = !!S.filtersHidden;
     return h('div', { class: 'cj-bar' },
       h('div', { class: 'cj-bar-text', text: summary(stats) }),
       h('div', { class: 'cj-bar-actions' },
+        hasSearchArea
+          ? h('button', {
+              type: 'button',
+              class: 'cj-btn' + (filtersHidden ? ' cj-btn-on' : ''),
+              'aria-pressed': String(filtersHidden),
+              text: filtersHidden ? 'Show Filters' : 'Hide Filters',
+              onclick: () => CJ.setFiltersHidden(!filtersHidden)
+            })
+          : null,
         stats.hiddenCount
           ? h('button', {
               type: 'button',
@@ -177,7 +189,7 @@
     const view = CJ.state.view;
     const showHidden = CJ.state.showHidden;
     const sig = JSON.stringify([
-      view, showHidden, S.transit, S.blacklistOn, S.homeAddress, stats.days,
+      view, showHidden, !!S.filtersHidden, !!document.getElementById('search_area'), S.transit, S.blacklistOn, S.homeAddress, stats.days,
       cards.map((d) => d.id + ':' + (d.reason || '') + ':' + d.historyText)
     ]);
     if (root.dataset.sig === sig) return; // nothing changed: keep translated text

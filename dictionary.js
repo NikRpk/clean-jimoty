@@ -18,7 +18,8 @@ var CJ_DEFAULTS = {
   apiKey: '',
   model: 'gemini-2.5-flash',
   takeover: true,
-  searchTranslate: true // type English in the search box, it is sent to Jimoty in Japanese
+  searchTranslate: true, // type English in the search box, it is sent to Jimoty in Japanese
+  filtersHidden: false // collapse Jimoty's #search_area filter block
 };
 
 var CJ_DICT = {
