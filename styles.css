@@ -242,15 +242,27 @@ html:not(.cj-ui-takeover) .cj-bar { position: static; margin: 8px 0; border: 1px
 
 .cj-meta {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 5px;
   margin-top: auto;
   padding-top: 6px;
   color: #6b7280;
   font: 400 12px/1.4 system-ui, sans-serif;
 }
-.cj-meta-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cj-meta-loc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cj-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cj-date {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #6b7280;
+}
 .cj-meta .cj-route { margin: 0; flex: none; }
 
 .cj-empty {

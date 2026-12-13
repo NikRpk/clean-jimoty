@@ -50,6 +50,7 @@
       titleJa: d.titleJa,
       locationText: [d.area, d.station].filter(Boolean).join(' \u00B7 '),
       dateText: info.label,
+      dateTooltip: info.tooltip || '',
       isClosed: CJ.CONFIG.statusWords.some((w) => d.statusText.includes(w)),
       dest: d.dest,
       reason: d.reason
@@ -125,16 +126,20 @@
       ? h('span', { class: 'cj-free', text: 'FREE' })
       : h('span', Object.assign({ text: c.priceText }, /[\u3040-\u30ff\u4e00-\u9fff]/.test(c.priceText) ? { 'data-cj-t': '1' } : {}));
 
-    const meta = h('div', { class: 'cj-meta' },
-      h('span', { class: 'cj-meta-l' },
-        c.locationText ? h('span', { 'data-cj-t': '1', text: c.locationText }) : null,
-        c.locationText && c.dateText ? ' \u00B7 ' : '',
-        c.dateText ? h('span', { text: c.dateText }) : null
-      ),
-      S.transit && c.dest
-        ? h('a', { class: 'cj-route', href: CJ.routeUrl(c.dest), target: '_blank', rel: 'noopener noreferrer', text: '\uD83D\uDDFA\uFE0F Route' })
-        : null
-    );
+    const hasRoute = S.transit && c.dest;
+    const meta = (c.locationText || c.dateText || hasRoute)
+      ? h('div', { class: 'cj-meta' },
+          c.locationText ? h('div', { class: 'cj-meta-loc', 'data-cj-t': '1', text: c.locationText }) : null,
+          (c.dateText || hasRoute)
+            ? h('div', { class: 'cj-meta-row' },
+                c.dateText ? h('span', { class: 'cj-date', title: c.dateTooltip || null, text: c.dateText }) : h('span'),
+                hasRoute
+                  ? h('a', { class: 'cj-route', href: CJ.routeUrl(c.dest), target: '_blank', rel: 'noopener noreferrer', text: '\uD83D\uDDFA\uFE0F Route' })
+                  : null
+              )
+            : null
+        )
+      : null;
 
     return h('div', { class: 'cj-card' + (hidden ? ' cj-card-hidden' : ''), 'data-id': c.id },
       imgBox,

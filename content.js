@@ -116,29 +116,52 @@ const CJ_CONFIG = {
     if ((m = seg.match(/(\d+)\s*時間前/))) return { date: new Date(now - m[1] * 3600000), label: m[1] + 'h ago' };
     if ((m = seg.match(/(\d+)\s*日前/))) return { date: new Date(now - m[1] * 86400000), label: m[1] + 'd ago' };
     if (/たった今|今さっき|1分以内/.test(seg)) return { date: new Date(now), label: 'just now' };
-    if (/昨日/.test(seg)) return { date: new Date(now - 86400000), label: 'yesterday' };
+    if (/昨日/.test(seg)) return { date: new Date(now - 86400000), label: '1d ago' };
     if (/今日/.test(seg)) return { date: new Date(now), label: 'today' };
     if ((m = seg.match(/(?:(\d{4})\s*年)?\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/))) {
       const nowD = new Date(now);
       let year = m[1] ? +m[1] : nowD.getFullYear();
       let d = new Date(year, +m[2] - 1, +m[3], 23, 59, 59);
       if (!m[1] && d.getTime() > now + 86400000) d = new Date(year - 1, +m[2] - 1, +m[3], 23, 59, 59);
-      return { date: d, label: MONTHS[+m[2] - 1] + ' ' + +m[3] };
+      const todayStart = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
+      const itemStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      const daysAgo = Math.max(0, Math.round((todayStart - itemStart) / 86400000));
+      const absLabel = (m[1] ? year + ' ' : '') + MONTHS[+m[2] - 1] + ' ' + +m[3];
+      return { date: d, label: daysAgo === 0 ? 'today' : daysAgo + 'd ago', absLabel };
     }
     return null;
   }
 
-  // "更新10月23日 作成10月18日" -> { date, label: "Updated Oct 23" }
+  // "更新10月23日 作成10月18日" -> { date, label: "Listed 5d ago · upd. 1d ago", tooltip: "..." }
   CJ.dateInfo = function dateInfo(text) {
     const now = Date.now();
     const segs = {};
     const re = /(更新|作成|投稿)\s*([^更作投]+)/g;
     let m;
     while ((m = re.exec(text || ''))) segs[m[1]] = m[2].trim();
-    const pick = segs['更新'] ? ['更新', 'Updated'] : segs['作成'] ? ['作成', 'Posted'] : segs['投稿'] ? ['投稿', 'Posted'] : null;
-    const parsed = pick ? parseSegment(segs[pick[0]], now) : parseSegment(text || '', now);
-    if (!parsed) return { date: null, label: '' };
-    return { date: parsed.date, label: (pick ? pick[1] + ' ' : '') + parsed.label };
+    const upd = segs['更新'] ? parseSegment(segs['更新'], now) : null;
+    const creRaw = segs['作成'] || segs['投稿'] || '';
+    const cre = creRaw ? parseSegment(creRaw, now) : null;
+    const primary = upd || cre || parseSegment(text || '', now);
+    if (!primary) return { date: null, label: '', tooltip: '' };
+
+    let label = '';
+    const tips = [];
+    if (cre && upd) {
+      label = cre.label === upd.label ? 'Listed ' + cre.label : 'Listed ' + cre.label + ' \u00B7 upd. ' + upd.label;
+      if (cre.absLabel) tips.push('Listed ' + cre.absLabel);
+      if (upd.absLabel) tips.push('Updated ' + upd.absLabel);
+    } else if (cre) {
+      label = 'Listed ' + cre.label;
+      if (cre.absLabel) tips.push('Listed ' + cre.absLabel);
+    } else if (upd) {
+      label = 'Updated ' + upd.label;
+      if (upd.absLabel) tips.push('Updated ' + upd.absLabel);
+    } else {
+      label = 'Listed ' + primary.label;
+      if (primary.absLabel) tips.push('Listed ' + primary.absLabel);
+    }
+    return { date: primary.date, label, tooltip: tips.join(' \u00B7 ') };
   };
 
   CJ.routeUrl = function routeUrl(dest) {
