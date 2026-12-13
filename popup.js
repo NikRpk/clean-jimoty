@@ -165,6 +165,8 @@
     }
   });
 
+  $('version').textContent = 'v' + chrome.runtime.getManifest().version;
+
   chrome.storage.local.get(null).then((stored) => {
     settings = Object.assign({}, CJ_DEFAULTS, stored);
     render();
