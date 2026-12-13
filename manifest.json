@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Clean Jimoty",
+  "version": "1.0.0",
+  "description": "Cleans up jmty.jp: removes ads, filters listings, adds transit links, translates to English, and shows a modern card grid.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://jmty.jp/*",
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Clean Jimoty",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://jmty.jp/*"],
+      "css": ["styles.css"],
+      "js": ["dictionary.js", "content.js", "ui-takeover.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Clean Jimoty</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">Clean Jimoty</div>
+    <label class="switch" title="Master switch">
+      <input type="checkbox" id="master">
+      <span class="slider"></span>
+    </label>
+  </header>
+
+  <main id="settings">
+    <section>
+      <label class="row"><span>Remove ads &amp; clutter</span>
+        <span class="switch"><input type="checkbox" id="removeAds"><span class="slider"></span></span></label>
+
+      <label class="row"><span>Hide closed &amp; negotiating</span>
+        <span class="switch"><input type="checkbox" id="hideClosed"><span class="slider"></span></span></label>
+
+      <label class="row"><span>Hide shops / recycle stores</span>
+        <span class="switch"><input type="checkbox" id="hideShops"><span class="slider"></span></span></label>
+
+      <label class="row"><span>Only last
+          <input type="number" id="recencyDays" min="1" max="365" class="num"> days</span>
+        <span class="switch"><input type="checkbox" id="recency"><span class="slider"></span></span></label>
+    </section>
+
+    <section>
+      <label class="row"><span>Blacklist &amp; dismiss (&#10005;)</span>
+        <span class="switch"><input type="checkbox" id="blacklistOn"><span class="slider"></span></span></label>
+      <textarea id="blacklist" rows="2" placeholder="Keywords, comma separated (e.g. マットレスのみ, ジャンク)"></textarea>
+      <div class="inline">
+        <button type="button" id="resetDismissed" class="btn">Reset dismissed</button>
+        <span id="dismissedCount" class="muted"></span>
+      </div>
+    </section>
+
+    <section>
+      <label class="row"><span>Distance &amp; transit link</span>
+        <span class="switch"><input type="checkbox" id="transit"><span class="slider"></span></span></label>
+      <input type="text" id="homeAddress" placeholder="Home station or address (e.g. Tokyo Station)">
+    </section>
+
+    <section>
+      <label class="row"><span>Auto-translate</span>
+        <span class="switch"><input type="checkbox" id="translate"><span class="slider"></span></span></label>
+      <select id="engine">
+        <option value="gemini">Gemini API (recommended)</option>
+        <option value="chrome">Chrome built-in Translator (free, local)</option>
+      </select>
+      <div id="geminiBox">
+        <input type="password" id="apiKey" placeholder="Gemini API key" autocomplete="off">
+        <input type="text" id="model" placeholder="Model ID (gemini-2.5-flash)">
+      </div>
+      <div id="chromeBox" hidden>
+        <div id="chromeNote" class="note"></div>
+        <button type="button" id="downloadBtn" class="btn" hidden>Download language pack</button>
+      </div>
+      <div id="status" class="note"></div>
+    </section>
+
+    <section>
+      <label class="row"><span>English search box &rarr; Japanese</span>
+        <span class="switch"><input type="checkbox" id="searchTranslate"><span class="slider"></span></span></label>
+      <div class="muted">Type English in Jimoty's search box. It is sent in Japanese.</div>
+      <input type="text" id="enInput" placeholder="Try it: type an English word">
+      <div class="inline">
+        <button type="button" id="enGo" class="btn">Translate to Japanese</button>
+        <button type="button" id="enCopy" class="btn" hidden>Copy</button>
+      </div>
+      <div id="enOut" class="note out"></div>
+    </section>
+
+    <section>
+      <label class="row"><span>[Phase 2] Modern search grid</span>
+        <span class="switch"><input type="checkbox" id="takeover"><span class="slider"></span></span></label>
+    </section>
+  </main>
+
+  <footer class="foot">Changes apply instantly. Reload a tab if something looks stale.</footer>
+  <script src="dictionary.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
