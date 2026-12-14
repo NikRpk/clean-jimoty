@@ -1,4 +1,4 @@
-# Clean Jimoty
+# Jimoty V2
 
 A Chrome extension (Manifest V3) that cleans up [jmty.jp](https://jmty.jp/) (Jimoty, a Japanese local classifieds site): removes ads and clutter, filters out closed/shop/old listings, adds Google Maps transit links, translates the UI and listings to English, translates English search queries to Japanese, and replaces the search list with a modern 4-column card grid.
 
@@ -23,7 +23,7 @@ A Chrome extension (Manifest V3) that cleans up [jmty.jp](https://jmty.jp/) (Jim
 2. Open `chrome://extensions` in Chrome.
 3. Enable **Developer mode** (top right).
 4. Click **Load unpacked** and select the `clean-jimoty` folder.
-5. Pin **Clean Jimoty** from the Chrome extensions menu, open the popup, and configure translation:
+5. Pin **Jimoty V2** from the Chrome extensions menu, open the popup, and configure translation:
    - **Gemini API (recommended):** Add your Google Gemini API key (default model: `gemini-2.5-flash`).
    - **Chrome built-in Translator (free, local):** Requires Chrome 138+ desktop; click **Download language pack** once in the popup.
 

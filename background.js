@@ -1,4 +1,4 @@
-/* Clean Jimoty - background service worker.
+/* Jimoty V2 - background service worker.
    1) Writes default settings on install/update.
    2) Calls the Gemini API on behalf of content scripts (avoids CORS). */
 

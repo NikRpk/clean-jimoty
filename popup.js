@@ -1,4 +1,4 @@
-/* Clean Jimoty - popup. Every control is saved to chrome.storage.local immediately. */
+/* Jimoty V2 - popup. Every control is saved to chrome.storage.local immediately. */
 (() => {
   'use strict';
 

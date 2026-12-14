@@ -1,4 +1,4 @@
-/* Clean Jimoty - shared defaults + Tier 1 structural dictionary (JP -> EN).
+/* Jimoty V2 - shared defaults + Tier 1 structural dictionary (JP -> EN).
    Loaded by content script, background worker (importScripts) and popup. */
 
 var CJ_DEFAULTS = {

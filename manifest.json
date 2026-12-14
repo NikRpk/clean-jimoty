@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Clean Jimoty",
-  "version": "1.0.6",
-  "description": "Cleans up jmty.jp: removes ads, filters listings, adds transit links, translates to English, and shows a modern card grid.",
+  "name": "Jimoty V2",
+  "version": "1.0.7",
+  "description": "Jimoty V2 upgrades jmty.jp: removes ads, filters listings, adds transit links, translates to English, and renders a modern card grid.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -18,7 +18,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Clean Jimoty",
+    "default_title": "Jimoty V2",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

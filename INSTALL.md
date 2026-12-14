@@ -1,4 +1,4 @@
-# Clean Jimoty
+# Jimoty V2
 
 A Chrome extension for jmty.jp (Jimoty, a Japanese local classifieds site).
 It cleans the page, filters listings, translates to English, and shows a card grid.
@@ -9,7 +9,7 @@ It cleans the page, filters listings, translates to English, and shows a card gr
 2. Open `chrome://extensions`.
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** and pick the `clean-jimoty` folder.
-5. Click the puzzle icon, pin **Clean Jimoty**, open the popup, and set up translation:
+5. Click the puzzle icon, pin **Jimoty V2**, open the popup, and set up translation:
    - **Gemini** (recommended): paste your Gemini API (Application Programming Interface) key.
    - **Chrome built-in Translator** (free, local): press **Download language pack** once.
 

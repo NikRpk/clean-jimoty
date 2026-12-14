@@ -1,4 +1,4 @@
-/* Clean Jimoty - injected at document_start.
+/* Jimoty V2 - injected at document_start.
    Everything is scoped to html.cj-active so removing that class restores the native page. */
 
 /* ---------- Injected elements are invisible unless the extension is active ---------- */

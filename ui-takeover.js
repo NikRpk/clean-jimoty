@@ -1,4 +1,4 @@
-/* Clean Jimoty - Phase 2: Search Results UI Takeover.
+/* Jimoty V2 - Phase 2: Search Results UI Takeover.
    Reads the native list into plain objects and mounts a card grid.
    The native list is only hidden by CSS (class .cj-native-list), never removed,
    so switching to "Original" or turning the extension off restores it. */

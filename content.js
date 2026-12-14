@@ -1,4 +1,4 @@
-/* Clean Jimoty - Phase 1: cleanup, filtering, transit links, 3-tier translation.
+/* Jimoty V2 - Phase 1: cleanup, filtering, transit links, 3-tier translation.
    Phase 2 (grid) lives in ui-takeover.js and is called from here. */
 
 /* ------------------------------------------------------------------ *
@@ -896,7 +896,7 @@ const CJ_CONFIG = {
         await runOnce();
       } while (rerun);
     } catch (err) {
-      console.warn('[Clean Jimoty]', err);
+      console.warn('[Jimoty V2]', err);
       document.documentElement.classList.add('cj-ready');
     } finally {
       running = false;
