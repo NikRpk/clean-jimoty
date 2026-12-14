@@ -21,6 +21,25 @@ const SYSTEM_PROMPT_JA =
   'No explanations. You receive a JSON array of strings and must return a JSON array of strings, ' +
   'with exactly the same length and order.';
 
+function setupActionRules() {
+  chrome.action.disable();
+  if (!chrome.declarativeContent || !chrome.declarativeContent.onPageChanged) return Promise.resolve();
+  return new Promise((resolve) => {
+    chrome.declarativeContent.onPageChanged.removeRules(undefined, () => {
+      chrome.declarativeContent.onPageChanged.addRules([
+        {
+          conditions: [
+            new chrome.declarativeContent.PageStateMatcher({
+              pageUrl: { hostEquals: 'jmty.jp', schemes: ['https', 'http'] }
+            })
+          ],
+          actions: [new chrome.declarativeContent.ShowAction()]
+        }
+      ], resolve);
+    });
+  });
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   const current = await chrome.storage.local.get(null);
   const missing = {};
@@ -28,9 +47,17 @@ chrome.runtime.onInstalled.addListener(async () => {
     if (!(key in current)) missing[key] = CJ_DEFAULTS[key];
   }
   if (Object.keys(missing).length) await chrome.storage.local.set(missing);
+  await setupActionRules();
 });
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onStartup.addListener(() => {
+  setupActionRules();
+});
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  const url = sender && sender.url;
+  const allowed = !url || url.startsWith('chrome-extension://' + chrome.runtime.id + '/') || /^https:\/\/jmty\.jp(\/|$)/i.test(url);
+  if (!allowed) return false;
   if (msg && msg.type === 'cj-translate') {
     geminiTranslate(msg.texts, msg.direction === 'en-ja')
       .then(sendResponse)

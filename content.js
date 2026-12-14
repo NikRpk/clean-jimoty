@@ -51,6 +51,7 @@ const CJ_CONFIG = {
 
 (() => {
   'use strict';
+  if (!/^jmty\.jp$/i.test(location.hostname)) return;
 
   const CJ = (window.CJ = window.CJ || {});
   CJ.SELECTORS = SELECTORS;

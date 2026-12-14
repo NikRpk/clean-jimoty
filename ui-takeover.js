@@ -5,6 +5,7 @@
 
 (() => {
   'use strict';
+  if (!/^jmty\.jp$/i.test(location.hostname)) return;
 
   const CJ = (window.CJ = window.CJ || {});
   const ROOT_ID = 'cj-grid-root';
