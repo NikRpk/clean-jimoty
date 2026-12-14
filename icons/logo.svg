@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1a73e8"/>
+      <stop offset="1" stop-color="#1557b0"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="78" y1="74" x2="118" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34a853"/>
+      <stop offset="1" stop-color="#188038"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)"/>
+  <!-- Clean 2x2 card grid -->
+  <rect x="26" y="26" width="34" height="34" rx="8" fill="#ffffff"/>
+  <rect x="68" y="26" width="34" height="34" rx="8" fill="#d2e3fc"/>
+  <rect x="26" y="68" width="34" height="34" rx="8" fill="#d2e3fc"/>
+  <rect x="68" y="68" width="34" height="34" rx="8" fill="#ffffff" fill-opacity="0.35"/>
+  <!-- Clean green verified/filter badge -->
+  <circle cx="94" cy="94" r="24" fill="#1a73e8"/>
+  <circle cx="94" cy="94" r="20" fill="url(#badge)"/>
+  <path d="M84.5 94.5L91 101L104.5 87.5" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

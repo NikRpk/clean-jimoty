@@ -4,20 +4,42 @@
 
   const $ = (id) => document.getElementById(id);
   const BOOL = ['master', 'removeAds', 'hideClosed', 'hideShops', 'recency', 'blacklistOn', 'transit', 'translate', 'takeover', 'searchTranslate'];
-  const TEXT = ['blacklist', 'homeAddress', 'apiKey', 'model', 'engine'];
+  const TEXT = ['blacklist', 'homeAddress', 'apiKey', 'model'];
   const LANG = { sourceLanguage: 'ja', targetLanguage: 'en' };
 
   let settings = Object.assign({}, CJ_DEFAULTS);
+
+  function setTab(name) {
+    document.querySelectorAll('.tab').forEach((btn) => {
+      const on = btn.dataset.tab === name;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', String(on));
+    });
+    document.querySelectorAll('.panel').forEach((p) => {
+      p.hidden = p.dataset.panel !== name;
+    });
+  }
+
+  document.querySelectorAll('.tab').forEach((btn) => {
+    btn.addEventListener('click', () => setTab(btn.dataset.tab));
+  });
 
   function render() {
     BOOL.forEach((k) => { $(k).checked = !!settings[k]; });
     TEXT.forEach((k) => { if (document.activeElement !== $(k)) $(k).value = settings[k] || ''; });
     if (document.activeElement !== $('recencyDays')) $('recencyDays').value = settings.recencyDays;
     document.body.classList.toggle('off', !settings.master);
+
+    document.querySelectorAll('[data-engine]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.engine === settings.engine);
+    });
     $('geminiBox').hidden = settings.engine !== 'gemini';
     $('chromeBox').hidden = settings.engine !== 'chrome';
+
     const n = Object.keys(settings.dismissed || {}).length;
     $('dismissedCount').textContent = n + ' dismissed';
+    $('resetDismissed').hidden = n === 0;
+
     if (settings.engine === 'chrome') checkChromeTranslator();
   }
 
@@ -28,11 +50,35 @@
 
   function renderStatus(status) {
     const el = $('status');
+    const dot = $('statusDot');
     el.className = 'note';
+    dot.hidden = true;
+    dot.className = 'tab-dot';
     if (!status || !status.text) { el.textContent = ''; return; }
     el.textContent = status.text;
     el.classList.add(status.level || 'ok');
+    if (status.level === 'warn' || status.level === 'error') {
+      dot.hidden = false;
+      if (status.level === 'error') dot.classList.add('error');
+    }
   }
+
+  /* ---------- API key visibility toggle ---------- */
+  $('toggleKey').addEventListener('click', () => {
+    const input = $('apiKey');
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    $('toggleKey').textContent = show ? 'Hide' : 'Show';
+  });
+
+  /* ---------- Engine segmented switch ---------- */
+  document.querySelectorAll('[data-engine]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (settings.engine === btn.dataset.engine) return;
+      save({ engine: btn.dataset.engine });
+      render();
+    });
+  });
 
   /* ---------- Chrome built-in Translator status ---------- */
   async function checkChromeTranslator() {
@@ -41,7 +87,7 @@
     btn.hidden = true;
     note.className = 'note';
     if (!('Translator' in self)) {
-      note.textContent = 'This Chrome has no built-in Translator API (needs Chrome 138 or newer on desktop). Switch to Gemini API.';
+      note.textContent = 'This Chrome has no built-in Translator API (needs Chrome 138+ on desktop). Use Gemini API instead.';
       note.classList.add('error');
       return;
     }
@@ -51,18 +97,18 @@
         note.textContent = 'Japanese to English language pack is ready.';
         note.classList.add('ok');
       } else if (a === 'downloadable') {
-        note.textContent = 'One-time download needed (about a few hundred MB). Press the button once, then reload the Jimoty tab.';
+        note.textContent = 'One-time download needed. Press below, then reload the Jimoty tab.';
         note.classList.add('warn');
         btn.hidden = false;
       } else if (a === 'downloading') {
-        note.textContent = 'The language pack is downloading. Reload the Jimoty tab when it finishes.';
+        note.textContent = 'Language pack downloading. Reload the Jimoty tab when done.';
         note.classList.add('warn');
       } else {
-        note.textContent = 'Chrome cannot translate Japanese to English on this device (not enough disk space or unsupported hardware). Switch to Gemini API.';
+        note.textContent = 'Built-in Translator unavailable on this device. Use Gemini API instead.';
         note.classList.add('error');
       }
     } catch (err) {
-      note.textContent = 'Could not check the Translator API: ' + err.message + '. Switch to Gemini API.';
+      note.textContent = 'Could not check Translator API: ' + err.message;
       note.classList.add('error');
     }
   }
@@ -72,7 +118,6 @@
     const btn = $('downloadBtn');
     btn.disabled = true;
     try {
-      // create() must run from a user click for the download to start.
       await Translator.create(Object.assign({}, LANG, {
         monitor(m) {
           m.addEventListener('downloadprogress', (e) => {
@@ -99,7 +144,6 @@
       const opts = { sourceLanguage: 'en', targetLanguage: 'ja' };
       const a = await Translator.availability(opts);
       if (a === 'unavailable') throw new Error('Chrome cannot translate English to Japanese here.');
-      // create() runs from a click, so it may start the one-time download.
       const t = await Translator.create(opts);
       return t.translate(text);
     }
@@ -111,7 +155,9 @@
   async function runEnJa() {
     const text = $('enInput').value.trim();
     if (!text) return;
+    const wrap = $('enOutWrap');
     const out = $('enOut');
+    wrap.hidden = false;
     out.textContent = '...';
     $('enCopy').hidden = true;
     try {
@@ -134,14 +180,12 @@
 
   let timers = {};
   TEXT.forEach((k) => {
-    const ev = k === 'engine' ? 'change' : 'input';
-    $(k).addEventListener(ev, (e) => {
+    $(k).addEventListener('input', (e) => {
       clearTimeout(timers[k]);
       const value = e.target.value;
       timers[k] = setTimeout(() => {
         save({ [k]: k === 'model' ? value.trim() : value });
-        if (k === 'engine') render();
-      }, k === 'engine' ? 0 : 350);
+      }, 350);
     });
   });
 
@@ -161,7 +205,9 @@
     if (changes.status) renderStatus(changes.status.newValue);
     if (changes.dismissed) {
       settings.dismissed = changes.dismissed.newValue || {};
-      $('dismissedCount').textContent = Object.keys(settings.dismissed).length + ' dismissed';
+      const n = Object.keys(settings.dismissed).length;
+      $('dismissedCount').textContent = n + ' dismissed';
+      $('resetDismissed').hidden = n === 0;
     }
   });
 

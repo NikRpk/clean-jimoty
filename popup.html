@@ -7,82 +7,120 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand">Clean Jimoty <span id="version" class="ver"></span></div>
-    <label class="switch" title="Master switch">
+    <div class="brand-wrap">
+      <img src="icons/icon32.png" class="logo" width="24" height="24" alt="">
+      <span class="brand">Clean Jimoty</span>
+      <span id="version" class="ver"></span>
+    </div>
+    <label class="switch switch-master" title="Enable or disable Clean Jimoty">
       <input type="checkbox" id="master">
       <span class="slider"></span>
     </label>
   </header>
 
+  <nav class="tabs" role="tablist" aria-label="Settings sections">
+    <button type="button" class="tab active" role="tab" aria-selected="true" data-tab="filters">
+      Filters &amp; Grid
+    </button>
+    <button type="button" class="tab" role="tab" aria-selected="false" data-tab="translate">
+      Translate <span id="statusDot" class="tab-dot" hidden></span>
+    </button>
+  </nav>
+
   <main id="settings">
-    <section>
-      <label class="row"><span>Remove ads &amp; clutter</span>
-        <span class="switch"><input type="checkbox" id="removeAds"><span class="slider"></span></span></label>
+    <div class="panel" data-panel="filters">
+      <section class="card">
+        <div class="card-title">Listings &amp; Layout</div>
+        <label class="row">
+          <span>Remove ads &amp; clutter</span>
+          <span class="switch"><input type="checkbox" id="removeAds"><span class="slider"></span></span>
+        </label>
+        <label class="row">
+          <span>Hide closed &amp; negotiating</span>
+          <span class="switch"><input type="checkbox" id="hideClosed"><span class="slider"></span></span>
+        </label>
+        <label class="row">
+          <span>Hide shops / recycle stores</span>
+          <span class="switch"><input type="checkbox" id="hideShops"><span class="slider"></span></span>
+        </label>
+        <label class="row">
+          <span>Only last <input type="number" id="recencyDays" min="1" max="365" class="num"> days</span>
+          <span class="switch"><input type="checkbox" id="recency"><span class="slider"></span></span>
+        </label>
+        <label class="row">
+          <span>Modern card grid</span>
+          <span class="switch"><input type="checkbox" id="takeover"><span class="slider"></span></span>
+        </label>
+      </section>
 
-      <label class="row"><span>Hide closed &amp; negotiating</span>
-        <span class="switch"><input type="checkbox" id="hideClosed"><span class="slider"></span></span></label>
+      <section class="card">
+        <label class="row row-head">
+          <span>Blacklist &amp; dismiss (&#10005;)</span>
+          <span class="switch"><input type="checkbox" id="blacklistOn"><span class="slider"></span></span>
+        </label>
+        <textarea id="blacklist" rows="2" placeholder="Keywords, comma separated (e.g. マットレスのみ, ジャンク)"></textarea>
+        <div class="inline between">
+          <span id="dismissedCount" class="chip">0 dismissed</span>
+          <button type="button" id="resetDismissed" class="btn-text">Reset dismissed</button>
+        </div>
+      </section>
 
-      <label class="row"><span>Hide shops / recycle stores</span>
-        <span class="switch"><input type="checkbox" id="hideShops"><span class="slider"></span></span></label>
+      <section class="card">
+        <label class="row row-head">
+          <span>Transit route link</span>
+          <span class="switch"><input type="checkbox" id="transit"><span class="slider"></span></span>
+        </label>
+        <input type="text" id="homeAddress" placeholder="Home station or address (e.g. Tokyo Station)">
+      </section>
+    </div>
 
-      <label class="row"><span>Only last
-          <input type="number" id="recencyDays" min="1" max="365" class="num"> days</span>
-        <span class="switch"><input type="checkbox" id="recency"><span class="slider"></span></span></label>
-    </section>
+    <div class="panel" data-panel="translate" hidden>
+      <section class="card">
+        <label class="row row-head">
+          <span>Auto-translate</span>
+          <span class="switch"><input type="checkbox" id="translate"><span class="slider"></span></span>
+        </label>
 
-    <section>
-      <label class="row"><span>Blacklist &amp; dismiss (&#10005;)</span>
-        <span class="switch"><input type="checkbox" id="blacklistOn"><span class="slider"></span></span></label>
-      <textarea id="blacklist" rows="2" placeholder="Keywords, comma separated (e.g. マットレスのみ, ジャンク)"></textarea>
-      <div class="inline">
-        <button type="button" id="resetDismissed" class="btn">Reset dismissed</button>
-        <span id="dismissedCount" class="muted"></span>
-      </div>
-    </section>
+        <div class="seg" role="group" aria-label="Translation engine">
+          <button type="button" class="seg-btn" data-engine="gemini">Gemini API</button>
+          <button type="button" class="seg-btn" data-engine="chrome">Chrome local</button>
+        </div>
 
-    <section>
-      <label class="row"><span>Distance &amp; transit link</span>
-        <span class="switch"><input type="checkbox" id="transit"><span class="slider"></span></span></label>
-      <input type="text" id="homeAddress" placeholder="Home station or address (e.g. Tokyo Station)">
-    </section>
+        <div id="geminiBox" class="stack">
+          <div class="input-wrap">
+            <input type="password" id="apiKey" placeholder="Gemini API key" autocomplete="off">
+            <button type="button" id="toggleKey" class="icon-btn" title="Show or hide key" aria-label="Show API key">Show</button>
+          </div>
+          <input type="text" id="model" placeholder="Model ID (gemini-2.5-flash)">
+        </div>
 
-    <section>
-      <label class="row"><span>Auto-translate</span>
-        <span class="switch"><input type="checkbox" id="translate"><span class="slider"></span></span></label>
-      <select id="engine">
-        <option value="gemini">Gemini API (recommended)</option>
-        <option value="chrome">Chrome built-in Translator (free, local)</option>
-      </select>
-      <div id="geminiBox">
-        <input type="password" id="apiKey" placeholder="Gemini API key" autocomplete="off">
-        <input type="text" id="model" placeholder="Model ID (gemini-2.5-flash)">
-      </div>
-      <div id="chromeBox" hidden>
-        <div id="chromeNote" class="note"></div>
-        <button type="button" id="downloadBtn" class="btn" hidden>Download language pack</button>
-      </div>
-      <div id="status" class="note"></div>
-    </section>
+        <div id="chromeBox" class="stack" hidden>
+          <div id="chromeNote" class="note"></div>
+          <button type="button" id="downloadBtn" class="btn-primary" hidden>Download language pack</button>
+        </div>
 
-    <section>
-      <label class="row"><span>English search box &rarr; Japanese</span>
-        <span class="switch"><input type="checkbox" id="searchTranslate"><span class="slider"></span></span></label>
-      <div class="muted">Type English in Jimoty's search box. It is sent in Japanese.</div>
-      <input type="text" id="enInput" placeholder="Try it: type an English word">
-      <div class="inline">
-        <button type="button" id="enGo" class="btn">Translate to Japanese</button>
-        <button type="button" id="enCopy" class="btn" hidden>Copy</button>
-      </div>
-      <div id="enOut" class="note out"></div>
-    </section>
+        <div id="status" class="note"></div>
+      </section>
 
-    <section>
-      <label class="row"><span>[Phase 2] Modern search grid</span>
-        <span class="switch"><input type="checkbox" id="takeover"><span class="slider"></span></span></label>
-    </section>
+      <section class="card">
+        <label class="row row-head">
+          <span>English search &rarr; Japanese</span>
+          <span class="switch"><input type="checkbox" id="searchTranslate"><span class="slider"></span></span>
+        </label>
+        <div class="muted">Type English in Jimoty's search bar; it submits in Japanese.</div>
+        <div class="inline">
+          <input type="text" id="enInput" placeholder="Try: dining table">
+          <button type="button" id="enGo" class="btn-tonal">Translate</button>
+        </div>
+        <div id="enOutWrap" class="out-wrap" hidden>
+          <span id="enOut" class="out-text"></span>
+          <button type="button" id="enCopy" class="btn-text">Copy</button>
+        </div>
+      </section>
+    </div>
   </main>
 
-  <footer class="foot">Changes apply instantly. Reload a tab if something looks stale.</footer>
+  <footer class="foot">Changes save automatically &middot; Reload a tab if needed</footer>
   <script src="dictionary.js"></script>
   <script src="popup.js"></script>
 </body>
