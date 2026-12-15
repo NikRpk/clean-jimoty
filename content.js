@@ -859,12 +859,7 @@ const CJ_CONFIG = {
           btn.type = 'button';
           btn.className = 'cj-pill cj-check-pill' + (checked ? ' cj-pill-on' : '');
           btn.setAttribute('aria-pressed', String(checked));
-          const box = document.createElement('span');
-          box.className = 'cj-check-box';
-          box.textContent = checked ? '\u2713' : '';
-          const txtEl = document.createElement('span');
-          txtEl.textContent = label;
-          btn.append(box, txtEl);
+          btn.textContent = label;
           btn.addEventListener('click', onToggle);
           return btn;
         };
