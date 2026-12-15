@@ -14,7 +14,7 @@ A Chrome extension (Manifest V3) that cleans up [jmty.jp](https://jmty.jp/) (Jim
 | **Blacklist & dismiss (`✕`)** | Permanently hide individual listings or filter by comma-separated keywords |
 | **Transit route link** | Adds a `🗺️ Route` link opening Google Maps transit directions from your configured home station/address |
 | **3-tier auto-translation** | Translates UI chrome, listing cards, and detail pages to English; hover a translated title to see the original Japanese |
-| **English → Japanese search** | Type English into Jimoty's search bar (or popup tester) and submit it in Japanese |
+| **English → Japanese search** | Pressing Enter searches your exact query (great for English model/brand names); typing English also opens a live Japanese translation suggestion below the search bar that you can click to search in Japanese |
 | **Modern card grid** | Replaces the native list with a responsive card grid, summary bar, and **Grid / Original** & **Show Hidden** toggles |
 
 ## Installation (Unpacked Extension)

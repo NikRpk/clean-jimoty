@@ -18,7 +18,7 @@ var CJ_DEFAULTS = {
   apiKey: '',
   model: 'gemini-2.5-flash',
   takeover: true,
-  searchTranslate: true, // type English in the search box, it is sent to Jimoty in Japanese
+  searchTranslate: true, // show live Japanese search suggestion below the search bar as you type English
   filtersHidden: false // collapse Jimoty's #search_area filter block
 };
 

@@ -564,6 +564,148 @@ const CJ_CONFIG = {
     return ja;
   }
 
+  function submitSearch(form, input, term) {
+    if (term !== input.value) input.value = term;
+    if (isListPagePath(location.pathname)) {
+      location.assign(buildFilteredSearchUrl(term));
+      return;
+    }
+    form.dataset.cjSubmitting = '1';
+    form.submit();
+  }
+
+  let suggestTimer = null;
+  let suggestSeq = 0;
+  const suggestWiredInputs = new WeakSet();
+
+  function renderSuggestNote(box, text) {
+    box.textContent = '';
+    const note = document.createElement('div');
+    note.className = 'cj-suggest-note';
+    note.textContent = text;
+    box.appendChild(note);
+    box.hidden = false;
+  }
+
+  function renderSuggestReady(box, form, input, ja) {
+    box.textContent = '';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cj-suggest-btn';
+
+    const left = document.createElement('span');
+    left.className = 'cj-suggest-left';
+    const badge = document.createElement('span');
+    badge.className = 'cj-suggest-badge';
+    badge.textContent = 'JP';
+    const prefix = document.createElement('span');
+    prefix.className = 'cj-suggest-prefix';
+    prefix.textContent = 'Search in Japanese:';
+    const term = document.createElement('strong');
+    term.className = 'cj-suggest-ja';
+    term.textContent = ja;
+    left.append(badge, prefix, term);
+
+    const go = document.createElement('span');
+    go.className = 'cj-suggest-go';
+    go.textContent = 'Search \u2192';
+
+    btn.append(left, go);
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      box.hidden = true;
+      submitSearch(form, input, ja);
+    });
+    box.appendChild(btn);
+    box.hidden = false;
+  }
+
+  function ensureSearchSuggest() {
+    const input = qa(document, SELECTORS.searchInput);
+    const form = input && input.closest('form');
+    let box = document.getElementById('cj-search-suggest');
+    if (!input || !form || !S.master || !S.searchTranslate) {
+      if (box) box.remove();
+      document.querySelectorAll('.cj-search-host').forEach((el) => el.classList.remove('cj-search-host'));
+      return;
+    }
+    form.classList.add('cj-search-host');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'cj-search-suggest';
+      box.className = 'cj-search-suggest cj-skip';
+      box.hidden = true;
+      form.appendChild(box);
+    }
+    if (suggestWiredInputs.has(input)) return;
+    suggestWiredInputs.add(input);
+
+    let suppressed = '';
+
+    const update = (immediate) => {
+      const curBox = document.getElementById('cj-search-suggest');
+      if (!curBox) return;
+      clearTimeout(suggestTimer);
+      const raw = input.value.trim();
+      const eligible = S.master && S.searchTranslate && raw && !hasJa(raw) && /[A-Za-z]/.test(raw);
+      if (!eligible) {
+        suggestSeq++;
+        curBox.hidden = true;
+        return;
+      }
+      if (suppressed && suppressed === raw && !immediate) return;
+      suppressed = '';
+
+      const hit = cacheGet(fnv1a('EN>' + raw.toLowerCase()));
+      if (hit !== undefined) {
+        renderSuggestReady(curBox, form, input, hit);
+        return;
+      }
+
+      const seq = ++suggestSeq;
+      renderSuggestNote(curBox, 'Translating \u201C' + raw + '\u201D to Japanese\u2026');
+      suggestTimer = setTimeout(() => {
+        toJapanese(raw)
+          .then((ja) => {
+            const liveBox = document.getElementById('cj-search-suggest');
+            if (!liveBox || seq !== suggestSeq || input.value.trim() !== raw) return;
+            if (ja) renderSuggestReady(liveBox, form, input, ja);
+            else liveBox.hidden = true;
+          })
+          .catch((err) => {
+            const liveBox = document.getElementById('cj-search-suggest');
+            if (!liveBox || seq !== suggestSeq || input.value.trim() !== raw) return;
+            const msg = /key|bad|no-key/.test(String(err.message))
+              ? 'Add a Gemini API key in Jimoty V2 popup to translate.'
+              : 'Translation unavailable (' + err.message + ').';
+            renderSuggestNote(liveBox, msg);
+          });
+      }, immediate ? 0 : 350);
+    };
+
+    input.addEventListener('input', () => {
+      suppressed = '';
+      update(false);
+    });
+    input.addEventListener('focus', () => {
+      suppressed = '';
+      update(true);
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        suppressed = input.value.trim();
+        const curBox = document.getElementById('cj-search-suggest');
+        if (curBox) curBox.hidden = true;
+      }
+    });
+    input.addEventListener('blur', () => {
+      setTimeout(() => {
+        const curBox = document.getElementById('cj-search-suggest');
+        if (curBox && !form.contains(document.activeElement)) curBox.hidden = true;
+      }, 140);
+    });
+  }
+
   function onSearchSubmit(e) {
     if (!S.master) return;
     const form = e.target;
@@ -574,42 +716,15 @@ const CJ_CONFIG = {
       if (input) break;
     }
     if (!input) return;
+    const box = document.getElementById('cj-search-suggest');
+    if (box) box.hidden = true;
+
     const value = input.value.trim();
-    const keepFilters = isListPagePath(location.pathname);
-    const shouldTranslate = S.searchTranslate && value && !hasJa(value) && /[A-Za-z]/.test(value);
-    if (!keepFilters && !shouldTranslate) return;
+    if (!isListPagePath(location.pathname)) return;
 
     e.preventDefault();
     e.stopImmediatePropagation();
-
-    const finish = (term) => {
-      if (term !== input.value) input.value = term;
-      if (keepFilters) {
-        location.assign(buildFilteredSearchUrl(term));
-        return;
-      }
-      form.dataset.cjSubmitting = '1';
-      form.submit();
-    };
-
-    if (!shouldTranslate) {
-      finish(value);
-      return;
-    }
-
-    input.disabled = true; // brief visual cue while translating
-    toJapanese(value)
-      .then((ja) => finish(ja || value))
-      .catch((err) => {
-        const msg = /key|bad|no-key/.test(String(err.message))
-          ? 'Search not translated: check the Gemini API key in the popup.'
-          : 'Search not translated: ' + err.message;
-        setStatus('warn', msg);
-        finish(value);
-      })
-      .finally(() => {
-        input.disabled = false;
-      });
+    submitSearch(form, input, value);
   }
   document.addEventListener('submit', onSearchSubmit, true);
 
@@ -877,7 +992,8 @@ const CJ_CONFIG = {
       delete el.dataset.cjHidden;
       delete el.dataset.cjProcessed;
     });
-    document.querySelectorAll('.cj-x-native, .cj-route-native, .cj-route-detail, #cj-filter-bar').forEach((el) => el.remove());
+    document.querySelectorAll('.cj-x-native, .cj-route-native, .cj-route-detail, #cj-filter-bar, #cj-search-suggest').forEach((el) => el.remove());
+    document.querySelectorAll('.cj-search-host').forEach((el) => el.classList.remove('cj-search-host'));
     if (CJ.takeover) CJ.takeover.teardown();
     undoTranslations();
     undoDictionary();
@@ -908,6 +1024,7 @@ const CJ_CONFIG = {
     if (!S.master) { cleanup(); return; }
     applyClasses();
     ensureFilterBar();
+    ensureSearchSuggest();
 
     if (S.translate) applyDictionary(); else undoDictionary();
 
