@@ -2,12 +2,11 @@
    Everything is scoped to html.cj-active so removing that class restores the native page. */
 
 /* ---------- Injected elements are invisible unless the extension is active ---------- */
-.cj-x, .cj-route, #cj-grid-root, .cj-filter-bar, .cj-filter-panel, .cj-search-suggest { display: none; }
+.cj-x, .cj-route, #cj-grid-root, .cj-filters, .cj-search-suggest { display: none; }
 html.cj-active .cj-route { display: inline-block; }
 html.cj-active .cj-x { display: flex; }
 html.cj-active #cj-grid-root { display: block; }
-html.cj-active .cj-filter-bar { display: flex; }
-html.cj-active .cj-filter-panel { display: block; }
+html.cj-active .cj-filters { display: block; }
 html.cj-active .cj-search-suggest:not([hidden]) { display: block; }
 html.cj-active .cj-rel { position: relative; }
 html.cj-active .cj-multiline { white-space: pre-line; }
@@ -79,19 +78,41 @@ html.cj-active .cj-search-host { position: relative; }
   font-size: 12.5px;
 }
 
-/* ---------- Filter section toggle & clean Material filter panel ---------- */
+/* ---------- Filter section toggle & unified Material filter card ---------- */
 html.cj-active #search_area { display: none !important; }
 html.cj-active.cj-hide-filters #cj-filter-panel { display: none !important; }
+html.cj-active.cj-hide-filters .cj-filter-bar { border-bottom: 0; }
+html.cj-active .p-articles-keyword-ranking-button a.button {
+  padding: 6px 14px !important;
+  border: 1px solid #dadce0 !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  color: #3c4043 !important;
+  font: 500 12.5px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+}
+html.cj-active .p-articles-keyword-ranking-button a.button:hover {
+  background: #f1f3f4 !important;
+}
+
+.cj-filters {
+  margin: 10px 0 14px;
+  background: #ffffff;
+  border: 1px solid #dadce0;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.05);
+  overflow: hidden;
+  font: 400 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", sans-serif;
+  color: #202124;
+}
 .cj-filter-bar {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 8px 0 10px;
   padding: 8px 14px;
   background: #f8f9fa;
-  border: 1px solid #dadce0;
-  border-radius: 12px;
-  font: 500 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  border-bottom: 1px solid #e8eaed;
+  font-weight: 500;
   color: #3c4043;
 }
 .cj-filter-actions {
@@ -102,18 +123,11 @@ html.cj-active.cj-hide-filters #cj-filter-panel { display: none !important; }
 .cj-filter-clear { text-decoration: none !important; }
 
 .cj-filter-panel {
-  margin: 0 0 14px;
-  padding: 6px 14px;
-  background: #ffffff;
-  border: 1px solid #dadce0;
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.05);
-  font: 400 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", sans-serif;
-  color: #202124;
+  padding: 4px 14px 6px;
 }
 .cj-fp-row {
   display: grid;
-  grid-template-columns: 118px minmax(0, 1fr);
+  grid-template-columns: 92px minmax(0, 1fr);
   gap: 8px 14px;
   align-items: start;
   padding: 9px 0;
@@ -134,7 +148,7 @@ html.cj-active.cj-hide-filters #cj-filter-panel { display: none !important; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 6px 10px;
 }
 .cj-price-form {
   display: inline-flex;
@@ -142,12 +156,12 @@ html.cj-active.cj-hide-filters #cj-filter-panel { display: none !important; }
   gap: 6px;
 }
 .cj-price-in {
-  width: 86px !important;
-  height: 30px !important;
+  width: 82px !important;
+  height: 28px !important;
   margin: 0 !important;
-  padding: 4px 8px !important;
+  padding: 0 10px !important;
   border: 1px solid #dadce0 !important;
-  border-radius: 8px !important;
+  border-radius: 999px !important;
   background: #f8f9fa !important;
   color: #202124 !important;
   font: 400 12.5px/1.2 inherit !important;
@@ -159,13 +173,13 @@ html.cj-active.cj-hide-filters #cj-filter-panel { display: none !important; }
   box-shadow: 0 0 0 2px #e8f0fe !important;
 }
 .cj-price-dash { color: #5f6368; }
-.cj-btn-sm { padding: 5px 12px !important; font-size: 12.5px !important; }
+.cj-btn-sm { padding: 5px 12px !important; font-size: 12.5px !important; height: 28px; display: inline-flex; align-items: center; }
 
 .cj-fp-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
+  gap: 6px 14px;
 }
 .cj-opt-group {
   display: inline-flex;
@@ -201,21 +215,28 @@ html.cj-active.cj-hide-filters #cj-filter-panel { display: none !important; }
   background: #1967d2;
 }
 .cj-fp-select {
-  height: 30px;
-  max-width: 210px;
+  height: 28px;
+  width: auto;
+  max-width: 190px;
   margin: 0;
-  padding: 4px 8px;
+  padding: 0 12px;
   border: 1px solid #dadce0;
-  border-radius: 8px;
-  background: #f8f9fa;
-  color: #202124;
-  font: 500 12.5px/1.2 inherit;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #3c4043;
+  font: 400 12.5px/1.2 inherit;
   cursor: pointer;
 }
+.cj-fp-select:hover { background: #f1f3f4; border-color: #c4c7c5; }
 .cj-fp-select:focus {
   outline: none;
-  background: #ffffff;
   border-color: #1a73e8;
+}
+.cj-fp-select.cj-select-on {
+  background: #e8f0fe;
+  border-color: #d2e3fc;
+  color: #1967d2;
+  font-weight: 600;
 }
 .cj-fp-link {
   color: #1967d2 !important;
@@ -235,7 +256,9 @@ html.cj-active.cj-hide-filters #cj-filter-panel { display: none !important; }
 .cj-pill {
   display: inline-flex;
   align-items: center;
-  padding: 4px 11px;
+  min-height: 28px;
+  box-sizing: border-box;
+  padding: 3px 11px;
   border: 1px solid #dadce0;
   border-radius: 999px;
   background: #ffffff;

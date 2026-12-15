@@ -598,24 +598,32 @@ const CJ_CONFIG = {
     if (!bc) return [];
     const steps = [];
     const items = Array.from(bc.querySelectorAll('li'));
+    let rootGroupPath = '';
     for (let i = 1; i < items.length; i++) {
       const link = items[i].querySelector('a');
       const span = items[i].querySelector('span');
       const el = link || span;
       if (!el) continue;
-      const ja = (el.dataset.originalJa || txt(el)).trim();
+      let ja = (el.dataset.originalJa || txt(el)).trim();
       const href = link ? link.getAttribute('href') : '';
-      // Stop once breadcrumbs move into prefecture/area-specific suffix ("東京都の...")
       if (!href || !/^\/all\//i.test(href)) break;
+      const bcPath = new URL(href, location.origin).pathname.replace(/\/+$/, '');
+      if (i === 1) {
+        rootGroupPath = bcPath;
+      } else if (bcPath === rootGroupPath) {
+        continue; // skip redundant keyword-scoped root ("全国の「障子」")
+      }
+      ja = ja.replace(/^全国の/, '').replace(/の「[^」]*」$/, '').replace(/「[^」]*」$/, '').trim();
+      if (!ja) continue;
       steps.push({ ja, href: mergeCategoryWithCurrentFilters(href), isRoot: i === 1 });
     }
     return steps;
   }
 
   function ensureFilterPanel() {
-    const area = document.getElementById('search_area');
+    const shell = ensureFilterShell();
     const existing = document.getElementById('cj-filter-panel');
-    if (!area || isArticlePage()) {
+    if (!shell) {
       if (existing) existing.remove();
       return;
     }
@@ -626,7 +634,7 @@ const CJ_CONFIG = {
 
     const panel = document.createElement('div');
     panel.id = 'cj-filter-panel';
-    panel.className = 'cj-filter-panel cj-skip';
+    panel.className = 'cj-filter-panel';
 
     const addRow = (labelText, contentEl) => {
       const row = document.createElement('div');
@@ -700,8 +708,8 @@ const CJ_CONFIG = {
       addRow('Price', wrap);
     }
 
-    // 2) Location & Options row (Area select, Station select, Poster, Payment, Delivery)
-    if (secs.area || secs.station || secs.poster || secs.payment || secs.delivery) {
+    // 2) Location row (Area select, Station select, By line/station)
+    if (secs.area || secs.station) {
       const wrap = document.createElement('div');
       wrap.className = 'cj-fp-controls';
       const curPath = location.pathname;
@@ -712,7 +720,7 @@ const CJ_CONFIG = {
       if (secs.area && secs.area.length) {
         const hasAreaSelected = /\/a-[^/]+/i.test(curPath);
         const sel = document.createElement('select');
-        sel.className = 'cj-fp-select';
+        sel.className = 'cj-fp-select' + (hasAreaSelected ? ' cj-select-on' : '');
         sel.setAttribute('aria-label', 'City or Ward');
 
         const first = secs.area[0];
@@ -746,7 +754,7 @@ const CJ_CONFIG = {
       if (secs.station && secs.station.length) {
         const hasStationSelected = /\/s-[^/]+/i.test(curPath);
         const sel = document.createElement('select');
-        sel.className = 'cj-fp-select';
+        sel.className = 'cj-fp-select' + (hasStationSelected ? ' cj-select-on' : '');
         sel.setAttribute('aria-label', 'Station');
 
         const first = secs.station[0];
@@ -779,6 +787,14 @@ const CJ_CONFIG = {
         lines.textContent = 'By line/station \u203A';
         wrap.appendChild(lines);
       }
+
+      addRow('Location', wrap);
+    }
+
+    // 3) Options row (Seller, Payment, Delivery)
+    if (secs.poster || secs.payment || secs.delivery) {
+      const wrap = document.createElement('div');
+      wrap.className = 'cj-fp-controls';
 
       const addLabeledGroup = (lblText, items, allText) => {
         if (!items || !items.length) return;
@@ -861,11 +877,11 @@ const CJ_CONFIG = {
         wrap.appendChild(sub);
       };
 
-      addLabeledGroup('Seller', secs.poster, 'All');
       addPaymentGroup();
+      addLabeledGroup('Seller', secs.poster, 'All');
       addLabeledGroup('Delivery', secs.delivery, 'All');
 
-      addRow('Location & Options', wrap);
+      addRow('Options', wrap);
     }
 
     // Extra category-specific filters (e.g. car year/mileage, housing type, etc.)
@@ -971,7 +987,7 @@ const CJ_CONFIG = {
       addRow('Category', catWrap);
     }
 
-    area.parentElement.insertBefore(panel, area);
+    shell.appendChild(panel);
   }
 
   function clearFiltersUrl() {
@@ -998,8 +1014,8 @@ const CJ_CONFIG = {
     const toggleBtn = bar.querySelector('.cj-filter-toggle');
     if (label) {
       label.textContent = hidden
-        ? (active ? 'Filters hidden (active)' : 'Filters hidden')
-        : (active ? 'Filters (active)' : 'Filters');
+        ? (active ? 'Filters hidden \u00B7 active' : 'Filters hidden')
+        : (active ? 'Filters \u00B7 active' : 'Filters');
     }
     if (clearLink) {
       clearLink.hidden = !active;
@@ -1012,17 +1028,29 @@ const CJ_CONFIG = {
     }
   }
 
-  function ensureFilterBar() {
+  function ensureFilterShell() {
     const area = document.getElementById('search_area');
-    const existing = document.getElementById('cj-filter-bar');
+    let shell = document.getElementById('cj-filters');
     if (!area || isArticlePage()) {
-      if (existing) existing.remove();
-      return;
+      if (shell) shell.remove();
+      return null;
     }
-    if (!existing) {
+    if (!shell) {
+      shell = document.createElement('div');
+      shell.id = 'cj-filters';
+      shell.className = 'cj-filters cj-skip';
+      area.parentElement.insertBefore(shell, area);
+    }
+    return shell;
+  }
+
+  function ensureFilterBar() {
+    const shell = ensureFilterShell();
+    if (!shell) return;
+    if (!document.getElementById('cj-filter-bar')) {
       const bar = document.createElement('div');
       bar.id = 'cj-filter-bar';
-      bar.className = 'cj-filter-bar cj-skip';
+      bar.className = 'cj-filter-bar';
 
       const left = document.createElement('span');
       left.className = 'cj-filter-label';
@@ -1031,7 +1059,7 @@ const CJ_CONFIG = {
       actions.className = 'cj-filter-actions';
 
       const clearLink = document.createElement('a');
-      clearLink.className = 'cj-btn cj-filter-clear';
+      clearLink.className = 'cj-btn cj-btn-sm cj-filter-clear';
       clearLink.textContent = 'Clear filters';
       clearLink.hidden = true;
       clearLink.addEventListener('click', () => {
@@ -1040,12 +1068,12 @@ const CJ_CONFIG = {
 
       const toggleBtn = document.createElement('button');
       toggleBtn.type = 'button';
-      toggleBtn.className = 'cj-btn cj-filter-toggle';
+      toggleBtn.className = 'cj-btn cj-btn-sm cj-filter-toggle';
       toggleBtn.addEventListener('click', () => CJ.setFiltersHidden(!S.filtersHidden));
 
       actions.append(clearLink, toggleBtn);
       bar.append(left, actions);
-      area.parentElement.insertBefore(bar, area);
+      shell.prepend(bar);
     }
     updateFilterBar();
   }
@@ -1513,7 +1541,7 @@ const CJ_CONFIG = {
       delete el.dataset.cjHidden;
       delete el.dataset.cjProcessed;
     });
-    document.querySelectorAll('.cj-x-native, .cj-route-native, .cj-route-detail, #cj-filter-bar, #cj-filter-panel, #cj-search-suggest').forEach((el) => el.remove());
+    document.querySelectorAll('.cj-x-native, .cj-route-native, .cj-route-detail, #cj-filters, #cj-filter-bar, #cj-filter-panel, #cj-search-suggest').forEach((el) => el.remove());
     document.querySelectorAll('.cj-search-host').forEach((el) => el.classList.remove('cj-search-host'));
     if (CJ.takeover) CJ.takeover.teardown();
     undoTranslations();
