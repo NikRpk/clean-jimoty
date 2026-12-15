@@ -307,9 +307,34 @@ const CJ_CONFIG = {
       .filter(Boolean);
   }
 
-  function evaluate(d, words, cutoff) {
+  function parsePriceYen(raw) {
+    if (!raw) return null;
+    const s = raw.replace(/[,\s]/g, '');
+    if (/無料/.test(s) || /^[¥￥]?0円?$/.test(s)) return 0;
+    const m = s.match(/^(\d+)円/) || s.match(/^[¥￥](\d+)/);
+    return m ? parseInt(m[1], 10) : null;
+  }
+
+  function urlPriceBounds() {
+    const sp = new URL(location.href).searchParams;
+    const parseBound = (k) => {
+      const v = sp.get(k);
+      if (v === null || v.trim() === '') return null;
+      const n = parseInt(v, 10);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    };
+    return { min: parseBound('min'), max: parseBound('max') };
+  }
+
+  function evaluate(d, words, cutoff, priceBounds) {
     if (S.blacklistOn && S.dismissed && S.dismissed[d.id]) return 'dismissed';
     if (S.hideClosed && CJ_CONFIG.statusWords.some((w) => d.statusText.includes(w))) return 'closed';
+    if (priceBounds && (priceBounds.min !== null || priceBounds.max !== null)) {
+      const p = parsePriceYen(d.priceRaw);
+      if (p !== null) {
+        if ((priceBounds.min !== null && p < priceBounds.min) || (priceBounds.max !== null && p > priceBounds.max)) return 'price';
+      }
+    }
     const hay = (d.titleJa + ' ' + d.snippet + ' ' + d.labelText).toLowerCase();
     if (S.hideShops && CJ_CONFIG.shopWords.some((w) => hay.includes(w))) return 'shop';
     if (S.blacklistOn && words.some((w) => hay.includes(w))) return 'blacklist';
@@ -367,12 +392,13 @@ const CJ_CONFIG = {
     const words = blacklistWords();
     const days = Math.max(1, parseInt(S.recencyDays, 10) || 7);
     const cutoff = Date.now() - days * 86400000;
-    const stats = { total: 0, visible: 0, hiddenCount: 0, reasons: { dismissed: 0, closed: 0, shop: 0, blacklist: 0, old: 0 }, days };
+    const priceBounds = urlPriceBounds();
+    const stats = { total: 0, visible: 0, hiddenCount: 0, reasons: { dismissed: 0, closed: 0, price: 0, shop: 0, blacklist: 0, old: 0 }, days };
     const valid = [];
     for (const li of cards) {
       const d = parseCard(li);
       if (!d.id) continue;
-      const reason = evaluate(d, words, cutoff);
+      const reason = evaluate(d, words, cutoff, priceBounds);
       d.reason = reason;
       li.__cj = d;
       li.classList.toggle('cj-hidden', !!reason);
@@ -462,10 +488,397 @@ const CJ_CONFIG = {
       .filter((p) => !/^p-\d+$/i.test(p) && !/^kw-/i.test(p) && p !== 'g-all');
     if (parts.length > 2) return true;
     if (parts[1] && parts[1].includes('-') && !parts[1].endsWith('-all')) return true;
-    for (const k of url.searchParams.keys()) {
-      if (k !== 'keyword' && k !== 'page') return true;
+    const ignored = new Set(['keyword', 'page', 'utf8', 'from', 'button', 'commit']);
+    for (const [k, v] of url.searchParams.entries()) {
+      if (!ignored.has(k) && v !== '') return true;
     }
     return false;
+  }
+
+  function applyPriceFilterUrl(minVal, maxVal) {
+    const url = new URL(location.href);
+    url.pathname = url.pathname
+      .replace(/\/p-\d+(?=\/|$)/g, '')
+      .replace(/\/{2,}/g, '/')
+      .replace(/\/+$/, '') || '/';
+    url.searchParams.delete('page');
+    if (minVal !== null && minVal !== undefined && String(minVal).trim() !== '') {
+      url.searchParams.set('min', String(Math.max(0, parseInt(minVal, 10) || 0)));
+    } else {
+      url.searchParams.delete('min');
+    }
+    if (maxVal !== null && maxVal !== undefined && String(maxVal).trim() !== '') {
+      url.searchParams.set('max', String(Math.max(0, parseInt(maxVal, 10) || 0)));
+    } else {
+      url.searchParams.delete('max');
+    }
+    return url.toString();
+  }
+
+  function mergeCategoryWithCurrentFilters(bcHref) {
+    const url = new URL(location.href);
+    const curParts = url.pathname.split('/').filter(Boolean);
+    const pref = curParts[0] || 'tokyo';
+    const poster = curParts.slice(2).find((p) => p === 'indi' || p === 'cp') || '';
+    const loc = curParts.slice(2).filter((p) => /^(?:a|s)-/i.test(p));
+
+    const bcUrl = new URL(bcHref, location.origin);
+    const bcParts = bcUrl.pathname.split('/').filter(Boolean);
+    const catPart = (bcParts[1] || 'sale').replace(/-all$/i, '');
+    const genrePart = bcParts.find((p) => /^g-/i.test(p)) || '';
+
+    if (loc.length) {
+      const catSeg = catPart.includes('-') ? catPart : catPart + '-all';
+      const genreSeg = genrePart || 'g-all';
+      url.pathname = '/' + [pref, catSeg, poster, genreSeg, ...loc].filter(Boolean).join('/');
+    } else {
+      url.pathname = '/' + [pref, catPart, poster, genrePart].filter(Boolean).join('/');
+    }
+    url.searchParams.delete('page');
+    return url.toString();
+  }
+
+  function makeFilterEl(tag, cls, ja, attrs) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v !== undefined && v !== null && v !== false) el.setAttribute(k, v === true ? '' : v);
+      }
+    }
+    const en = dictLookup(ja);
+    if (en !== null) {
+      el.textContent = en;
+      el.title = ja;
+    } else {
+      el.textContent = ja;
+      if (hasJa(ja)) el.setAttribute('data-cj-t', '1');
+    }
+    return el;
+  }
+
+  function parseConditions() {
+    const root = document.getElementById('list_conditions');
+    if (!root) return null;
+    const sections = {};
+    root.querySelectorAll('dl.c-definition-list').forEach((dl) => {
+      const dtEl = dl.querySelector('dt');
+      const ddEl = dl.querySelector('dd');
+      if (!dtEl || !ddEl) return;
+      const dtJa = (dtEl.dataset.originalJa || txt(dtEl)).replace(/[：:]\s*$/, '').trim();
+      const items = [];
+      ddEl.querySelectorAll('li > a, li > span').forEach((el) => {
+        if (el.closest('.u-size-xs')) return;
+        const ja = (el.dataset.originalJa || txt(el)).trim();
+        if (!ja) return;
+        const href = el.tagName === 'A' ? el.getAttribute('href') : '';
+        const current = el.tagName === 'SPAN' && el.classList.contains('c-definition-list-item-current');
+        items.push({ ja, href, current });
+      });
+      if (!items.length) return;
+      if (dtJa === '市区郡') sections.area = items;
+      else if (dtJa === '駅') sections.station = items;
+      else if (dtJa === 'カテゴリ' || dtJa === 'ジャンル') sections.category = items;
+      else if (dtJa === 'サブジャンル') sections.subcategory = items;
+      else if (dtJa === '投稿者') sections.poster = items;
+      else if (dtJa === 'オンライン決済') sections.payment = items;
+      else if (dtJa === '配送可能') sections.delivery = items;
+    });
+    const linesEl = root.querySelector('a[href*="/lines"]');
+    sections.linesHref = linesEl ? linesEl.getAttribute('href') : '';
+    return sections;
+  }
+
+  function buildCategoryTrail() {
+    const bc = document.getElementById('head_breadcrumbs');
+    if (!bc) return [];
+    const steps = [];
+    const items = Array.from(bc.querySelectorAll('li'));
+    for (let i = 1; i < items.length; i++) {
+      const link = items[i].querySelector('a');
+      const span = items[i].querySelector('span');
+      const el = link || span;
+      if (!el) continue;
+      const ja = (el.dataset.originalJa || txt(el)).trim();
+      const href = link ? link.getAttribute('href') : '';
+      // Stop once breadcrumbs move into prefecture/area-specific suffix ("東京都の...")
+      if (!href || !/^\/all\//i.test(href)) break;
+      steps.push({ ja, href: mergeCategoryWithCurrentFilters(href), isRoot: i === 1 });
+    }
+    return steps;
+  }
+
+  function ensureFilterPanel() {
+    const area = document.getElementById('search_area');
+    const existing = document.getElementById('cj-filter-panel');
+    if (!area || isArticlePage()) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing) return;
+
+    const secs = parseConditions();
+    if (!secs) return;
+
+    const panel = document.createElement('div');
+    panel.id = 'cj-filter-panel';
+    panel.className = 'cj-filter-panel cj-skip';
+
+    const addRow = (labelText, contentEl) => {
+      const row = document.createElement('div');
+      row.className = 'cj-fp-row';
+      const lbl = document.createElement('div');
+      lbl.className = 'cj-fp-label';
+      lbl.textContent = labelText;
+      const body = document.createElement('div');
+      body.className = 'cj-fp-body';
+      body.appendChild(contentEl);
+      row.append(lbl, body);
+      panel.appendChild(row);
+    };
+
+    // 1) Price Filter row
+    {
+      const wrap = document.createElement('div');
+      wrap.className = 'cj-fp-price';
+      const bounds = urlPriceBounds();
+      const presets = document.createElement('div');
+      presets.className = 'cj-pills';
+
+      const presetDefs = [
+        { label: 'Any', min: null, max: null, active: bounds.min === null && bounds.max === null },
+        { label: 'Free', min: 0, max: 0, active: bounds.min === 0 && bounds.max === 0 },
+        { label: '\u2264 \u00A53,000', min: null, max: 3000, active: bounds.min === null && bounds.max === 3000 },
+        { label: '\u2264 \u00A510,000', min: null, max: 10000, active: bounds.min === null && bounds.max === 10000 },
+        { label: '\u2264 \u00A530,000', min: null, max: 30000, active: bounds.min === null && bounds.max === 30000 }
+      ];
+      presetDefs.forEach((p) => {
+        const a = document.createElement('a');
+        a.className = 'cj-pill' + (p.active ? ' cj-pill-on' : '');
+        a.href = applyPriceFilterUrl(p.min, p.max);
+        a.textContent = p.label;
+        presets.appendChild(a);
+      });
+
+      const form = document.createElement('form');
+      form.className = 'cj-price-form';
+      const minIn = document.createElement('input');
+      minIn.type = 'number';
+      minIn.min = '0';
+      minIn.step = '500';
+      minIn.className = 'cj-price-in';
+      minIn.placeholder = 'Min \u00A5';
+      if (bounds.min !== null) minIn.value = String(bounds.min);
+
+      const dash = document.createElement('span');
+      dash.className = 'cj-price-dash';
+      dash.textContent = '\u2013';
+
+      const maxIn = document.createElement('input');
+      maxIn.type = 'number';
+      maxIn.min = '0';
+      maxIn.step = '500';
+      maxIn.className = 'cj-price-in';
+      maxIn.placeholder = 'Max \u00A5';
+      if (bounds.max !== null) maxIn.value = String(bounds.max);
+
+      const goBtn = document.createElement('button');
+      goBtn.type = 'submit';
+      goBtn.className = 'cj-btn cj-btn-sm';
+      goBtn.textContent = 'Apply';
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        location.assign(applyPriceFilterUrl(minIn.value, maxIn.value));
+      });
+      form.append(minIn, dash, maxIn, goBtn);
+      wrap.append(presets, form);
+      addRow('Price', wrap);
+    }
+
+    // 2) Location & Options row (Area select, Station select, Poster, Payment, Delivery)
+    if (secs.area || secs.station || secs.poster || secs.payment || secs.delivery) {
+      const wrap = document.createElement('div');
+      wrap.className = 'cj-fp-controls';
+      const curPath = location.pathname;
+      const bc = document.getElementById('head_breadcrumbs');
+      const lastBcEl = bc && bc.querySelector('li:last-child span, li:last-child a');
+      const lastBcJa = lastBcEl ? (lastBcEl.dataset.originalJa || txt(lastBcEl)).trim() : '';
+
+      if (secs.area && secs.area.length) {
+        const hasAreaSelected = /\/a-[^/]+/i.test(curPath);
+        const sel = document.createElement('select');
+        sel.className = 'cj-fp-select';
+        sel.setAttribute('aria-label', 'City or Ward');
+
+        const first = secs.area[0];
+        const allOpt = document.createElement('option');
+        allOpt.value = hasAreaSelected && first.href ? first.href : '';
+        allOpt.textContent = 'All areas';
+        if (!hasAreaSelected) allOpt.selected = true;
+        sel.appendChild(allOpt);
+
+        let matchedSelected = false;
+        secs.area.slice(1).forEach((item) => {
+          const opt = makeFilterEl('option', '', item.ja, { value: item.href || '' });
+          if (hasAreaSelected && item.href && curPath.includes(item.href.split('/').find((p) => /^a-/i.test(p)) || '\0')) {
+            opt.selected = true;
+            matchedSelected = true;
+          }
+          sel.appendChild(opt);
+        });
+        if (hasAreaSelected && !matchedSelected && lastBcJa) {
+          const curLabel = lastBcJa.replace(/の.*$/, '');
+          const curOpt = makeFilterEl('option', '', curLabel, { value: '' });
+          curOpt.selected = true;
+          sel.insertBefore(curOpt, allOpt.nextSibling);
+        }
+        sel.addEventListener('change', () => {
+          if (sel.value) location.assign(sel.value);
+        });
+        wrap.appendChild(sel);
+      }
+
+      if (secs.station && secs.station.length) {
+        const hasStationSelected = /\/s-[^/]+/i.test(curPath);
+        const sel = document.createElement('select');
+        sel.className = 'cj-fp-select';
+        sel.setAttribute('aria-label', 'Station');
+
+        const first = secs.station[0];
+        const allOpt = document.createElement('option');
+        allOpt.value = hasStationSelected && first.href ? first.href : '';
+        allOpt.textContent = 'Any station';
+        if (!hasStationSelected) allOpt.selected = true;
+        sel.appendChild(allOpt);
+
+        if (hasStationSelected && lastBcJa) {
+          const curLabel = lastBcJa.replace(/の.*$/, '');
+          const curOpt = makeFilterEl('option', '', curLabel, { value: '' });
+          curOpt.selected = true;
+          sel.appendChild(curOpt);
+        }
+        const list = hasStationSelected ? secs.station.slice(1) : secs.station;
+        list.forEach((item) => {
+          sel.appendChild(makeFilterEl('option', '', item.ja, { value: item.href || '' }));
+        });
+        sel.addEventListener('change', () => {
+          if (sel.value) location.assign(sel.value);
+        });
+        wrap.appendChild(sel);
+      }
+
+      if (secs.linesHref) {
+        const lines = document.createElement('a');
+        lines.className = 'cj-fp-link';
+        lines.href = secs.linesHref;
+        lines.textContent = 'By line/station \u203A';
+        wrap.appendChild(lines);
+      }
+
+      const addGroup = (items, allText) => {
+        if (!items || !items.length) return;
+        const grp = document.createElement('div');
+        grp.className = 'cj-pills';
+        items.forEach((item, idx) => {
+          const labelJa = idx === 0 ? allText : item.ja;
+          if (item.current || !item.href) {
+            const sp = idx === 0
+              ? Object.assign(document.createElement('span'), { className: 'cj-pill cj-pill-on', textContent: allText })
+              : makeFilterEl('span', 'cj-pill cj-pill-on', labelJa);
+            grp.appendChild(sp);
+          } else {
+            const a = idx === 0
+              ? Object.assign(document.createElement('a'), { className: 'cj-pill', href: item.href, textContent: allText })
+              : makeFilterEl('a', 'cj-pill', labelJa, { href: item.href });
+            grp.appendChild(a);
+          }
+        });
+        wrap.appendChild(grp);
+      };
+
+      addGroup(secs.poster, 'All sellers');
+      addGroup(secs.payment, 'All payment');
+      addGroup(secs.delivery, 'All delivery');
+
+      addRow('Location & Options', wrap);
+    }
+
+    // 3) Category Level Trail + Category / Subcategory Pills
+    if (secs.category || secs.subcategory) {
+      const catWrap = document.createElement('div');
+      catWrap.className = 'cj-fp-cats';
+
+      const trail = buildCategoryTrail();
+      if (trail.length) {
+        const trailEl = document.createElement('div');
+        trailEl.className = 'cj-trail';
+        // Append or mark the current active leaf
+        const activeSub = secs.subcategory && secs.subcategory.find((x) => x.current);
+        const activeCat = secs.category && secs.category.find((x) => x.current);
+        const leaf = activeSub || (activeCat && !/^全ての/.test(activeCat.ja) ? activeCat : null);
+        trail.forEach((step, idx) => {
+          if (idx > 0) {
+            const sep = document.createElement('span');
+            sep.className = 'cj-trail-sep';
+            sep.textContent = '\u203A';
+            trailEl.appendChild(sep);
+          }
+          const isLeaf = leaf && idx === trail.length - 1 && step.ja === leaf.ja;
+          if (isLeaf) {
+            trailEl.appendChild(makeFilterEl('span', 'cj-trail-cur', step.ja));
+          } else {
+            const a = step.isRoot
+              ? Object.assign(document.createElement('a'), { className: 'cj-trail-link', href: step.href, textContent: 'All categories' })
+              : makeFilterEl('a', 'cj-trail-link', step.ja, { href: step.href });
+            trailEl.appendChild(a);
+          }
+        });
+        const lastStep = trail[trail.length - 1];
+        if (leaf && (!lastStep || lastStep.ja !== leaf.ja)) {
+          const sep = document.createElement('span');
+          sep.className = 'cj-trail-sep';
+          sep.textContent = '\u203A';
+          trailEl.appendChild(sep);
+          trailEl.appendChild(makeFilterEl('span', 'cj-trail-cur', leaf.ja));
+        }
+        catWrap.appendChild(trailEl);
+      }
+
+      if (secs.category && secs.category.length) {
+        const pills = document.createElement('div');
+        pills.className = 'cj-pills';
+        secs.category.forEach((item, idx) => {
+          if (idx === 0 && /^全ての/.test(item.ja) && trail.length) return; // already in trail
+          const cls = 'cj-pill' + (item.current ? ' cj-pill-on' : '');
+          if (item.current || !item.href) pills.appendChild(makeFilterEl('span', cls, item.ja));
+          else pills.appendChild(makeFilterEl('a', cls, item.ja, { href: item.href }));
+        });
+        catWrap.appendChild(pills);
+      }
+
+      if (secs.subcategory && secs.subcategory.length) {
+        const subRow = document.createElement('div');
+        subRow.className = 'cj-subcat';
+        const subLbl = document.createElement('span');
+        subLbl.className = 'cj-subcat-lbl';
+        subLbl.textContent = 'Subcategory:';
+        const subPills = document.createElement('div');
+        subPills.className = 'cj-pills';
+        secs.subcategory.forEach((item, idx) => {
+          if (idx === 0 && /^全ての/.test(item.ja)) return; // parent already clickable in trail
+          const cls = 'cj-pill' + (item.current ? ' cj-pill-on' : '');
+          if (item.current || !item.href) subPills.appendChild(makeFilterEl('span', cls, item.ja));
+          else subPills.appendChild(makeFilterEl('a', cls, item.ja, { href: item.href }));
+        });
+        subRow.append(subLbl, subPills);
+        catWrap.appendChild(subRow);
+      }
+
+      addRow('Category', catWrap);
+    }
+
+    area.parentElement.insertBefore(panel, area);
   }
 
   function clearFiltersUrl() {
@@ -909,9 +1322,21 @@ const CJ_CONFIG = {
     return out;
   }
 
+  function collectFilterTargets() {
+    const out = [];
+    const panel = document.getElementById('cj-filter-panel');
+    if (!panel) return out;
+    panel.querySelectorAll('[data-cj-t]').forEach((el) => {
+      if (el.dataset.cjProcessed === 'true' || el.dataset.cjFailed) return;
+      const ja = (el.textContent || '').trim();
+      if (ja && hasJa(ja)) out.push({ el, ja });
+    });
+    return out;
+  }
+
   // Everything else on the page: menus, headings, filter labels, breadcrumbs.
   // Works per text node, so mixed content like "<h2>text <span>..</span></h2>" is covered.
-  const CHROME_SKIP = '.p-articles-list-item, #cj-grid-root, .cj-skip, .cj-route, .cj-multiline, .p-item-title, [data-original-ja]';
+  const CHROME_SKIP = '.p-articles-list-item, #cj-grid-root, #cj-filter-panel, #search_area, .cj-skip, .cj-route, .cj-multiline, .p-item-title, [data-original-ja]';
   function collectChromeTargets() {
     const out = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
@@ -992,7 +1417,7 @@ const CJ_CONFIG = {
       delete el.dataset.cjHidden;
       delete el.dataset.cjProcessed;
     });
-    document.querySelectorAll('.cj-x-native, .cj-route-native, .cj-route-detail, #cj-filter-bar, #cj-search-suggest').forEach((el) => el.remove());
+    document.querySelectorAll('.cj-x-native, .cj-route-native, .cj-route-detail, #cj-filter-bar, #cj-filter-panel, #cj-search-suggest').forEach((el) => el.remove());
     document.querySelectorAll('.cj-search-host').forEach((el) => el.classList.remove('cj-search-host'));
     if (CJ.takeover) CJ.takeover.teardown();
     undoTranslations();
@@ -1024,6 +1449,7 @@ const CJ_CONFIG = {
     if (!S.master) { cleanup(); return; }
     applyClasses();
     ensureFilterBar();
+    ensureFilterPanel();
     ensureSearchSuggest();
 
     if (S.translate) applyDictionary(); else undoDictionary();
@@ -1051,7 +1477,7 @@ const CJ_CONFIG = {
     }
     document.documentElement.classList.add('cj-ready');
 
-    if (S.translate) targets = targets.concat(collectChromeTargets());
+    if (S.translate) targets = targets.concat(collectFilterTargets(), collectChromeTargets());
     if (S.translate) await translateTargets(targets);
     else { undoTranslations(); setStatus('ok', 'Translation is off.'); }
   }

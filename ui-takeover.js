@@ -9,7 +9,7 @@
 
   const CJ = (window.CJ = window.CJ || {});
   const ROOT_ID = 'cj-grid-root';
-  const REASON_TAG = { dismissed: 'Dismissed', closed: 'Closed', shop: 'Shop', blacklist: 'Keyword', old: 'Old' };
+  const REASON_TAG = { dismissed: 'Dismissed', closed: 'Closed', price: 'Price', shop: 'Shop', blacklist: 'Keyword', old: 'Old' };
 
   /* ---------- tiny DOM helper (textContent only, no innerHTML) ---------- */
   function h(tag, attrs, ...kids) {
@@ -67,6 +67,7 @@
       const r = stats.reasons;
       const parts = [];
       if (r.closed) parts.push(r.closed + ' closed');
+      if (r.price) parts.push(r.price + ' outside price');
       if (r.shop) parts.push(r.shop + ' shops');
       if (r.old) parts.push(r.old + ' older than ' + stats.days + ' days');
       if (r.blacklist) parts.push(r.blacklist + ' blacklisted');
