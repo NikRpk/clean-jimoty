@@ -560,7 +560,7 @@ const CJ_CONFIG = {
   function parseConditions() {
     const root = document.getElementById('list_conditions');
     if (!root) return null;
-    const sections = {};
+    const sections = { extras: [] };
     root.querySelectorAll('dl.c-definition-list').forEach((dl) => {
       const dtEl = dl.querySelector('dt');
       const ddEl = dl.querySelector('dd');
@@ -575,14 +575,18 @@ const CJ_CONFIG = {
         const current = el.tagName === 'SPAN' && el.classList.contains('c-definition-list-item-current');
         items.push({ ja, href, current });
       });
-      if (!items.length) return;
+      const hasControls = !!ddEl.querySelector('select, input');
+      if (!items.length && !hasControls) return;
       if (dtJa === '市区郡') sections.area = items;
       else if (dtJa === '駅') sections.station = items;
       else if (dtJa === 'カテゴリ' || dtJa === 'ジャンル') sections.category = items;
       else if (dtJa === 'サブジャンル') sections.subcategory = items;
+      else if (dtJa === '価格帯') sections.price = items;
       else if (dtJa === '投稿者') sections.poster = items;
       else if (dtJa === 'オンライン決済') sections.payment = items;
       else if (dtJa === '配送可能') sections.delivery = items;
+      else if (dtJa === '路線・駅' && !items.length && !hasControls) { /* handled by linesHref */ }
+      else sections.extras.push({ dtJa, items, dl });
     });
     const linesEl = root.querySelector('a[href*="/lines"]');
     sections.linesHref = linesEl ? linesEl.getAttribute('href') : '';
@@ -776,8 +780,13 @@ const CJ_CONFIG = {
         wrap.appendChild(lines);
       }
 
-      const addGroup = (items, allText) => {
+      const addLabeledGroup = (lblText, items, allText) => {
         if (!items || !items.length) return;
+        const sub = document.createElement('div');
+        sub.className = 'cj-opt-group';
+        const l = document.createElement('span');
+        l.className = 'cj-opt-lbl';
+        l.textContent = lblText + ':';
         const grp = document.createElement('div');
         grp.className = 'cj-pills';
         items.forEach((item, idx) => {
@@ -794,14 +803,98 @@ const CJ_CONFIG = {
             grp.appendChild(a);
           }
         });
-        wrap.appendChild(grp);
+        sub.append(l, grp);
+        wrap.appendChild(sub);
       };
 
-      addGroup(secs.poster, 'All sellers');
-      addGroup(secs.payment, 'All payment');
-      addGroup(secs.delivery, 'All delivery');
+      const addPaymentGroup = () => {
+        if (!secs.payment || !secs.payment.length) return;
+        const sub = document.createElement('div');
+        sub.className = 'cj-opt-group';
+        const l = document.createElement('span');
+        l.className = 'cj-opt-lbl';
+        l.textContent = 'Payment:';
+        const grp = document.createElement('div');
+        grp.className = 'cj-pills';
+
+        const curUrl = new URL(location.href);
+        const op = curUrl.searchParams.get('online_purchasable');
+        let bothFlag = false;
+        try { bothFlag = sessionStorage.getItem('cj_pay_both') === '1'; } catch (_) {}
+        const onlineOn = op === 'true' || (op === null && bothFlag);
+        const directOn = op === 'false' || (op === null && bothFlag);
+
+        const navigatePayment = (nextOnline, nextDirect) => {
+          const u = new URL(location.href);
+          u.pathname = u.pathname.replace(/\/p-\d+(?=\/|$)/g, '').replace(/\/{2,}/g, '/').replace(/\/+$/, '') || '/';
+          u.searchParams.delete('page');
+          try {
+            if (nextOnline && nextDirect) sessionStorage.setItem('cj_pay_both', '1');
+            else sessionStorage.removeItem('cj_pay_both');
+          } catch (_) {}
+          if (nextOnline && !nextDirect) u.searchParams.set('online_purchasable', 'true');
+          else if (!nextOnline && nextDirect) u.searchParams.set('online_purchasable', 'false');
+          else u.searchParams.delete('online_purchasable');
+          location.assign(u.toString());
+        };
+
+        const makeToggle = (label, checked, onToggle) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cj-pill cj-check-pill' + (checked ? ' cj-pill-on' : '');
+          btn.setAttribute('aria-pressed', String(checked));
+          const box = document.createElement('span');
+          box.className = 'cj-check-box';
+          box.textContent = checked ? '\u2713' : '';
+          const txtEl = document.createElement('span');
+          txtEl.textContent = label;
+          btn.append(box, txtEl);
+          btn.addEventListener('click', onToggle);
+          return btn;
+        };
+
+        grp.append(
+          makeToggle('Online pay', onlineOn, () => navigatePayment(!onlineOn, directOn)),
+          makeToggle('Direct / Cash', directOn, () => navigatePayment(onlineOn, !directOn))
+        );
+        sub.append(l, grp);
+        wrap.appendChild(sub);
+      };
+
+      addLabeledGroup('Seller', secs.poster, 'All');
+      addPaymentGroup();
+      addLabeledGroup('Delivery', secs.delivery, 'All');
 
       addRow('Location & Options', wrap);
+    }
+
+    // Extra category-specific filters (e.g. car year/mileage, housing type, etc.)
+    if (secs.extras && secs.extras.length) {
+      secs.extras.forEach((ex) => {
+        const hasInputs = !!ex.dl.querySelector('select, input');
+        if (!ex.items.length && !hasInputs) return;
+        const row = document.createElement('div');
+        row.className = 'cj-fp-row';
+        const lbl = makeFilterEl('div', 'cj-fp-label', ex.dtJa);
+        const body = document.createElement('div');
+        body.className = 'cj-fp-body';
+        if (hasInputs) {
+          const ddClone = ex.dl.querySelector('dd').cloneNode(true);
+          ddClone.className = 'cj-fp-extra-controls';
+          body.appendChild(ddClone);
+        } else {
+          const grp = document.createElement('div');
+          grp.className = 'cj-pills';
+          ex.items.forEach((item) => {
+            const cls = 'cj-pill' + (item.current ? ' cj-pill-on' : '');
+            if (item.current || !item.href) grp.appendChild(makeFilterEl('span', cls, item.ja));
+            else grp.appendChild(makeFilterEl('a', cls, item.ja, { href: item.href }));
+          });
+          body.appendChild(grp);
+        }
+        row.append(lbl, body);
+        panel.appendChild(row);
+      });
     }
 
     // 3) Category Level Trail + Category / Subcategory Pills
@@ -941,6 +1034,9 @@ const CJ_CONFIG = {
       clearLink.className = 'cj-btn cj-filter-clear';
       clearLink.textContent = 'Clear filters';
       clearLink.hidden = true;
+      clearLink.addEventListener('click', () => {
+        try { sessionStorage.removeItem('cj_pay_both'); } catch (_) {}
+      });
 
       const toggleBtn = document.createElement('button');
       toggleBtn.type = 'button';

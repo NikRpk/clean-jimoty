@@ -165,7 +165,40 @@ html.cj-active.cj-hide-filters #cj-filter-panel { display: none !important; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: 8px 14px;
+}
+.cj-opt-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cj-opt-lbl {
+  color: #5f6368;
+  font-size: 12px;
+  font-weight: 500;
+}
+.cj-check-pill {
+  gap: 6px;
+  cursor: pointer;
+}
+.cj-check-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid #80868b;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.cj-pill-on .cj-check-box {
+  border-color: #1967d2;
+  background: #1967d2;
 }
 .cj-fp-select {
   height: 30px;
@@ -212,7 +245,8 @@ html.cj-active.cj-hide-filters #cj-filter-panel { display: none !important; }
   white-space: nowrap;
   transition: background 0.12s ease, border-color 0.12s ease;
 }
-a.cj-pill:hover {
+a.cj-pill:hover,
+button.cj-pill:hover {
   background: #f1f3f4;
   border-color: #c4c7c5;
 }
